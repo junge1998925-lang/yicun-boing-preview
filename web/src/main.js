@@ -32,6 +32,9 @@ async function boot() {
     throw e;
   }
   const game = new Game(defs, { storage: storage() });
+  // 厚冰首次出现的关：开局提示把外观和「能踩两次」对上（只改提示，不改关卡数据与顿悟点）
+  const FIRST_THICK = (defs.find((d) => d.map.some((row) => row.includes('='))) || {}).id;
+  const THICK_TIP = '整块浮起的是厚冰，能踩两次；踩过一次就裂成带裂缝的薄冰。';
   const renderer = new Renderer($('board'));
   const ad = new SimulatedRewardedAd({
     durationMs: AD_MS,
@@ -113,7 +116,11 @@ async function boot() {
       if (game.hint.length) tip = '提示：按数字顺序走。';
       else if (s.stuck) tip = '无路可走。重开，或者点「求助」。';
       else if (allLit(s) && lv.lamps.length) tip = '灯都亮了，回家吧。';
-      else if (s.moves === 0) tip = game.def.aha.startsWith('【教学】') ? game.def.aha.replace('【教学】', '') : '轻扫冰面：人会一路滑到撞上阻挡才停。薄冰只能踩一次。';
+      else if (s.moves === 0) {
+        if (game.def.aha.startsWith('【教学】')) tip = game.def.aha.replace('【教学】', '');
+        else if (game.levelId === FIRST_THICK) tip = THICK_TIP;
+        else tip = '轻扫冰面：人会一路滑到撞上阻挡才停。薄冰只能踩一次。';
+      }
     }
     $('tip').textContent = tip;
     updateGuide();

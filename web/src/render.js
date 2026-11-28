@@ -8,12 +8,18 @@ const C = {
   rock: '#2b3445',
   rockHi: '#3a4559',
   rockLo: '#1c2230',
-  ice: '#a9d6f0',
-  iceHi: '#e2f4ff',
-  iceLo: '#7fb6d9',
-  crack: '#5f93b8',
-  thick: '#7ec0e6',
-  thickHi: '#c9ecff',
+  // 薄冰：贴着水面的一层，比厚冰暗、四周露一圈水，带一道锯齿裂缝（只能踩一次）
+  ice: '#8fbfdd',
+  iceHi: '#c7e6f7',
+  crack: '#1d3f60',
+  crackHi: '#d6eefb',
+  // 厚冰：浮起的整块，亮顶面 + 底部厚侧边（能踩两次）
+  thick: '#a8def8',
+  thickHi: '#e6f7ff',
+  thickSide: '#2f6a96',
+  thickEdge: '#4f8fbd',
+  thickShade: '#6fb3dd',
+  thickGlint: '#d2efff',
   snow: '#eef3f8',
   snowLo: '#c9d4e2',
   wind: '#4b7fae',
@@ -55,20 +61,35 @@ function drawRock(p) {
   p(3, 3, 2, 2, C.rockLo);
 }
 
-function drawIce(p, thick) {
+// 薄冰裂缝：左上到右下的阶梯折线（短段拼成，不像字母），下方带一像素亮边
+const CRACK = [[1, 1.5, 2], [2.5, 2.5, 1.5], [3, 3.5, 2], [4.5, 4.5, 1], [4.5, 5.5, 2], [6, 6.5, 1]];
+const CRACK_HI = [[1, 2.4], [3, 4.4], [5, 6.4]];
+// 路灯立在薄冰上时：灯杆挡住左半，只画右下半段裂缝
+const CRACK_LAMP = [[4.5, 4.5, 1], [4.5, 5.5, 2], [6, 6.5, 1]];
+const CRACK_LAMP_HI = [[5, 6.4]];
+
+/**
+ * 冰面。厚薄靠「形」区分，不只靠颜色：
+ * - 厚冰：占满整格、顶面亮、底部 1.5 格深色侧边，像一块浮起的冰砖。
+ * - 薄冰：缩进一圈露出底下的水，颜色更暗，带一道一眼能看见的锯齿裂缝。
+ * 厚冰被离开一次后变成薄冰（规则不变），外观从「冰砖」直接变成「有裂缝的一层」。
+ */
+function drawIce(p, thick, { lamp = false } = {}) {
   p(0, 0, 8, 8, C.water);
-  p(0.25, 0.25, 7.5, 7.5, thick ? C.thick : C.ice);
-  p(1, 1, 3, 1, thick ? C.thickHi : C.iceHi);
-  p(1, 1, 1, 2, thick ? C.thickHi : C.iceHi);
-  p(0.25, 7, 7.5, 0.75, C.iceLo);
   if (thick) {
-    // 厚冰：双层边
-    p(1, 6, 6, 0.6, C.iceLo);
-    p(6, 1.5, 0.6, 4.5, C.iceLo);
-  } else {
-    p(5, 4, 1, 1, C.crack);
-    p(4, 5, 1, 1, C.crack);
+    p(0, 0, 8, 8, C.thickSide);
+    p(0, 0, 8, 6.5, C.thick);
+    p(0, 0, 8, 1, C.thickHi);
+    p(0, 0, 1, 6.5, C.thickHi);
+    p(7, 1, 1, 5.5, C.thickShade);
+    p(0, 6.5, 8, 0.5, C.thickEdge);
+    p(5, 2, 1.5, 1, C.thickGlint);
+    return;
   }
+  p(0.75, 0.75, 6.5, 6.5, C.ice);
+  p(0.75, 0.75, 6.5, 0.75, C.iceHi);
+  for (const [x, y, w] of lamp ? CRACK_LAMP : CRACK) p(x, y, w, 0.9, C.crack);
+  for (const [x, y] of lamp ? CRACK_LAMP_HI : CRACK_HI) p(x, y, 1, 0.5, C.crackHi);
 }
 
 function drawSnow(p) {
@@ -99,7 +120,7 @@ function drawWind(p, dir, t) {
 
 function drawLamp(p, on, base, ctx, cx, cy, size) {
   if (base === 'snow') drawSnow(p);
-  else drawIce(p, false);
+  else drawIce(p, false, { lamp: true });
   if (on) {
     const g = ctx.createRadialGradient(cx, cy, 1, cx, cy, size * 0.75);
     g.addColorStop(0, 'rgba(255, 207, 107, 0.55)');
